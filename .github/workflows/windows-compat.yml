@@ -2,7 +2,8 @@ name: Windows 兼容性检查
 
 on:
   push:
-    branches: [main]
+    # Allow Windows verification on Teaching Pen fix branches without a PR.
+    branches: [main, 'fix/teaching-pen-*']
     paths:
       - 'packages/teaching-pen/**'
       - '.github/workflows/windows-compat.yml'
