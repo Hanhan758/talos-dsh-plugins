@@ -3,6 +3,14 @@ name: Windows 兼容性检查
 on:
   push:
     branches: [main]
+    paths:
+      - 'packages/teaching-pen/**'
+      - '.github/workflows/windows-compat.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/teaching-pen/**'
+      - '.github/workflows/windows-compat.yml'
   workflow_dispatch:
 
 permissions:
@@ -15,6 +23,7 @@ jobs:
     defaults:
       run:
         shell: pwsh
+        working-directory: packages/teaching-pen
     steps:
       - uses: actions/checkout@v4
         with:

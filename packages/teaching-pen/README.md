@@ -9,21 +9,21 @@ DeepSeek Harness 的语音白板插件。上课时说「画板，画一台服务
 准备 Node.js 22 或更高版本、npm 和已安装的 DeepSeek Harness。请在计划长期保留的目录中克隆仓库，DSH 会从该目录加载插件。
 
 ```sh
-git clone https://github.com/Hanhan758/talos-teaching-pen.git
-cd talos-teaching-pen
+git clone https://github.com/Hanhan758/talos-dsh-plugins.git
+cd talos-dsh-plugins/packages/teaching-pen
 npm ci
 npm run build:plugin
 ```
 
 首次安装 DSH 后，先打开一次桌面应用以初始化桌面配置。保存工作并完全退出 DSH，再执行对应平台的注册命令。
 
-在 macOS 的仓库根目录执行以下命令。
+在 macOS 的 `packages/teaching-pen` 目录执行以下命令。
 
 ```sh
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "link:$PWD/dsh-plugin"
 ```
 
-在 Windows 的仓库根目录打开 PowerShell。若 DSH 命令行已加入 PATH，可执行以下命令。
+在 Windows 的 `packages/teaching-pen` 目录打开 PowerShell。若 DSH 命令行已加入 PATH，可执行以下命令。
 
 ```powershell
 $plugin = (Resolve-Path .\dsh-plugin).Path.Replace('\', '/')
@@ -40,7 +40,7 @@ dsh.cmd plugin --profile desktop add "link:$plugin"
 
 ## 生成 Windows 安装包
 
-先在仓库根目录安装依赖，再执行以下命令。
+先在 `packages/teaching-pen` 目录运行 `npm ci`，再在同一目录执行以下命令。
 
 ```sh
 npm run pack:share -- --target win --out ./packages
@@ -49,6 +49,8 @@ npm run pack:share -- --target win --out ./packages
 将生成的 ZIP 全部解压到准备长期保留的文件夹，先打开过一次 DSH 并从托盘完全退出，再双击「安装.bat」并按提示设置百炼 API Key。安装完成后重新打开 DSH。详细步骤见 [Windows 使用说明](share/windows/使用说明.txt)。
 
 ## 网页开发与测试
+
+在 `packages/teaching-pen` 目录运行以下命令。
 
 ```sh
 npm run dev
