@@ -1,4 +1,6 @@
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startTeachingPen } from "./app";
@@ -45,6 +47,41 @@ describe("可启动后端", () => {
     expect(logs.at(-1)).toMatch(/listening/);
     await pen.close();
     await expect(fetch(pen.url + "/")).rejects.toThrow();
+  });
+
+  it("总结上游错误仍返回页面，但不进入宿主日志", async () => {
+    const { root } = project();
+    const content = "合成课堂逐字稿";
+    const upstream = createServer((req, res) => {
+      req.resume();
+      res.writeHead(429, { "content-type": "text/plain" });
+      res.end(content);
+    });
+    await new Promise<void>((resolve) => upstream.listen(0, "127.0.0.1", resolve));
+    try {
+      const port = (upstream.address() as AddressInfo).port;
+      writeFileSync(join(root, "config/providers.json"), JSON.stringify({
+        intent: { provider: "llm", model: { adapter: "openai-compatible", model: "fixture", baseUrl: `http://127.0.0.1:${port}` } },
+        drawing: { provider: "none" },
+        speech: { provider: "web-speech" },
+      }));
+      const logs: string[] = [];
+      const pen = await startTeachingPen({ root, port: 0, env: {}, log: (entry) => logs.push(entry) });
+      try {
+        const res = await fetch(pen.url + "/api/summarize", {
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript: content }),
+        });
+        expect(res.status).toBe(502);
+        expect(await res.json()).toMatchObject({ error: expect.stringContaining(content) });
+        expect(logs.some((entry) => entry.includes("/api/summarize 502"))).toBe(true);
+        expect(logs.join("\n")).not.toContain(content);
+      } finally {
+        await pen.close();
+      }
+    } finally {
+      upstream.closeAllConnections();
+      await new Promise<void>((resolve, reject) => upstream.close((error) => error ? reject(error) : resolve()));
+    }
   });
 
   it("端口被占用时报错", async () => {

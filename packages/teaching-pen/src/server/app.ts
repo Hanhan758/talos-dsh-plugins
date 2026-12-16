@@ -98,7 +98,8 @@ export async function startTeachingPen(options: TeachingPenOptions): Promise<Run
     } catch (e) {
       result = { status: 400, body: { error: e instanceof Error ? e.message : "bad request" } };
     }
-    if (result.status >= 500) log(`${url} ${result.status} ${JSON.stringify(result.body).slice(0, 200)}`);
+    // 上游错误可能回显送去总结的逐字稿。不把响应内容或查询参数写入诊断日志。
+    if (result.status >= 500) log(`${req.method ?? "GET"} ${url.split("?")[0]} ${result.status}`);
     res.writeHead(result.status, { "content-type": "application/json; charset=utf-8" });
     res.end(JSON.stringify(result.body));
   });
