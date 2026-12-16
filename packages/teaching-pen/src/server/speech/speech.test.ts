@@ -213,10 +213,15 @@ describe("语音通道 /api/speech/stream", () => {
   let provider: SpeechProvider | null;
   const pushed: number[] = [];
   let closedStreams = 0;
+  const hostLogs: string[] = [];
+  const partial = "合成课堂片段（未定稿）";
+  const transcript = "合成课堂片段（已定稿）";
+  const providerError = `上游返回错误，包含识别内容：${transcript}`;
 
   beforeEach(async () => {
     pushed.length = 0;
     closedStreams = 0;
+    hostLogs.length = 0;
     provider = {
       id: "fake",
       open(h) {
@@ -224,15 +229,16 @@ describe("语音通道 /api/speech/stream", () => {
         return {
           pushAudio: (pcm) => {
             pushed.push(pcm.length);
-            h.text("画板，画个圆", true);
-            h.error("小问题");
+            h.text(partial, false);
+            h.text(transcript, true);
+            h.error(providerError);
           },
           close: () => void closedStreams++,
         };
       },
     };
     server = createServer((_req, res) => res.end());
-    attachSpeechSocket(server, () => provider);
+    attachSpeechSocket(server, () => provider, (entry) => hostLogs.push(entry));
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -248,23 +254,30 @@ describe("语音通道 /api/speech/stream", () => {
     expect(isLocalOrigin("not a url")).toBe(false);
   });
 
-  it("音频转给识别服务，事件以 JSON 发回，stop 后关闭", async () => {
+  it("保留页面上的转写和错误事件，不把内容写进宿主日志", async () => {
     const ws = open("http://127.0.0.1:5334");
     const events: Record<string, unknown>[] = [];
     ws.on("message", (d) => events.push(JSON.parse(String(d))));
     await new Promise((r) => ws.once("open", r));
     ws.send("not json");
     ws.send(Buffer.from([0, 1, 2, 3]));
-    await until(() => events.length === 3);
+    await until(() => events.length === 4);
     expect(events).toEqual([
       { type: "state", state: "listening", provider: "fake" },
-      { type: "text", text: "画板，画个圆", final: true },
-      { type: "error", message: "小问题" },
+      { type: "text", text: partial, final: false },
+      { type: "text", text: transcript, final: true },
+      { type: "error", message: providerError },
     ]);
     expect(pushed).toEqual([4]);
     ws.send(JSON.stringify({ type: "stop" }));
     await new Promise((r) => ws.once("close", r));
     await until(() => closedStreams === 1);
+    expect(hostLogs.some((entry) => entry.includes("语音连接打开"))).toBe(true);
+    expect(hostLogs.some((entry) => entry.includes("语音连接关闭"))).toBe(true);
+    expect(hostLogs.some((entry) => entry.includes("语音识别出错"))).toBe(true);
+    expect(hostLogs.join("\n")).not.toContain(partial);
+    expect(hostLogs.join("\n")).not.toContain(transcript);
+    expect(hostLogs.join("\n")).not.toContain(providerError);
   });
 
   it("外来网页被拒；没配语音服务时说明原因", async () => {

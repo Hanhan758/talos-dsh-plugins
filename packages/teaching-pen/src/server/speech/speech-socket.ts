@@ -45,12 +45,10 @@ export function attachSpeechSocket(server: Server, getProvider: () => SpeechProv
     let warnedSilent = false;
     const stream = provider.open({
       state: (state) => emit({ type: "state", state, provider: provider.id }),
-      text: (text, final) => {
-        if (final) log(`识别到：${text}`);
-        emit({ type: "text", text, final });
-      },
+      text: (text, final) => emit({ type: "text", text, final }),
       error: (message) => {
-        log(`语音识别出错：${message}`);
+        // 服务商错误可能附带转写原文；诊断日志只记状态，详情留在当前界面。
+        log("语音识别出错（详情见界面）");
         emit({ type: "error", message });
       },
     });
